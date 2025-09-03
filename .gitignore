@@ -1,0 +1,6 @@
+/converter
+.vscode/
+build/
+*.o
+*.out
+*.exe
