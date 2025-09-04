@@ -3,19 +3,44 @@
 #include <fstream>
 #include <vector>
 
-static std::vector<std::string> splitCsvLine(const std::string& line, char sep = ',') {
+static std::vector<std::string> splitCsvLine(const std::string& line, char sep, bool& ok, std::string& outError) {
     std::vector<std::string> fields;
     std::string cur;
+    bool inQuotes = false;
 
-    for(char c : line) {
-        if (c == sep) {
-            fields.push_back(cur);
-            cur.clear();
+    for(size_t i = 0; i < line.size(); ++i) {
+        char c = line[i];
+
+        if (inQuotes) {
+           if(c == '"'){
+              if(i + 1 < line.size() && line[i+1] == '"') {
+                cur.push_back('"');
+                ++i;
+              } else {
+                inQuotes = false;
+              }
         } else {
-            cur.push_back(c);
+               cur.push_back(c);
+        } 
+        }else {
+            if(c == '"') {
+                inQuotes = true;
+            } else if (c == sep) {
+                fields.push_back(cur);
+                cur.clear();
+            } else {
+                cur.push_back(c);
+            }
         }
+    
+}
+    if(inQuotes) {
+        ok = false;
+        outError = "Malformed CSV: unclosed quote in line";
+        return {};
     }
     fields.push_back(cur);
+    ok = true;
     return fields;
 }
 
@@ -38,7 +63,13 @@ int main(int argc, char* argv[]) {
     size_t lineNo = 0;
     while (std::getline(in, line)) {
         ++lineNo;
-        auto fields = splitCsvLine(line);
+        bool ok = false;
+        std::string err;
+        auto fields = splitCsvLine(line, ',', ok, err);
+        if(!ok) {
+            std::cerr << "Error on line " << line << ": " << err << "\n";
+            continue;
+        }
         
         std::cout << "Row: " << lineNo << " (" << fields.size() << " fields): ";
         for (size_t i = 0; i < fields.size(); ++i) {
